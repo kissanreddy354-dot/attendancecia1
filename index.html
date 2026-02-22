@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Seating Arrangement</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+body {
+    font-family: "Times New Roman", serif;
+    margin: 8mm;
+}
+
+/* HEADER */
+.header {
+    text-align: center;
+    line-height: 1.1;
+}
+
+.header h2 { font-size: 16px; margin: 2px; }
+.header h3 { font-size: 13px; margin: 2px; }
+.header p  { font-size: 11px; margin: 2px; }
+
+/* TABLE */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5px;
+}
+
+th, td {
+    border: 1px solid black;
+    padding: 3px;
+    text-align: center;
+}
+
+/* COLUMN CONTROL */
+.signature { width: 130px; }
+.regno { width: 110px; }
+
+/* SUMMARY TABLE */
+.summary-table {
+    margin-top: 10px;
+    font-size: 11px;
+}
+
+/* FOOTER */
+.footer {
+    margin-top: 20px;
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+/* PRINT */
+@media print {
+    .no-print { display: none; }
+    .page-break { page-break-before: always; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h2>SRI SHANMUGHA COLLEGE OF ENGINEERING AND TECHNOLOGY</h2>
+    <h3>(An Autonomous Institution)</h3>
+    <p>OFFICE OF THE CONTROLLER OF EXAMINATIONS</p>
+    <p><b>Continuous Internal Assessment - I (CIA-I)</b></p>
+    <p>Date(s): 23.02.2026 to 27.02.2026</p>
+    <h3 id="hallTitle">Seating Arrangement - Hall</h3>
+</div>
+
+<div class="no-print">
+    <input type="file" id="upload" accept=".xlsx, .xls">
+    <button onclick="window.print()">Download PDF</button>
+</div>
+
+<div id="content"></div>
+
+<script>
+document.getElementById('upload').addEventListener('change', handleFile);
+
+function handleFile(e) {
+    const file = e.target.files[0];
+
+    let hall = file.name.includes("LH002") ? "LH002" : "LH001";
+    document.getElementById("hallTitle").innerText =
+        "Seating Arrangement - Hall: " + hall;
+
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, {type: 'array'});
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(sheet, {header: 1});
+
+        generateTwoPages(json);
+    };
+
+    reader.readAsArrayBuffer(file);
+}
+
+function generateTwoPages(data) {
+
+    let totalStudents = data.length - 1;
+
+    let perPage = Math.ceil(totalStudents / 2);
+
+    let html = "";
+
+    // 👉 DEPARTMENT COUNT LOGIC
+    let deptCount = {};
+
+    for (let i = 1; i < data.length; i++) {
+        let dept = (data[i][1] || "").trim(); // Department column
+
+        if (dept) {
+            deptCount[dept] = (deptCount[dept] || 0) + 1;
+        }
+    }
+
+    for (let p = 0; p < 2; p++) {
+
+        html += "<div>";
+
+        html += `
+        <table>
+        <tr>
+            <th>S.No</th>
+            <th>Student Name</th>
+            <th>Department</th>
+            <th>Year</th>
+            <th class="regno">Register Number</th>
+            <th>Answer Booklet No</th>
+            <th class="signature">Signature</th>
+        </tr>`;
+
+        let start = p * perPage + 1;
+        let end = Math.min(start + perPage, data.length);
+
+        for (let i = start; i < end; i++) {
+            html += "<tr>";
+            html += `<td>${i}</td>`;
+
+            html += `<td>${data[i][0] || ""}</td>`;
+            html += `<td>${data[i][1] || ""}</td>`;
+            html += `<td>${data[i][2] || ""}</td>`;
+            html += `<td>${data[i][3] || ""}</td>`;
+
+            html += `<td></td>`;
+            html += `<td class="signature"></td>`;
+            html += "</tr>";
+        }
+
+        html += "</table>";
+
+        // 👉 LAST PAGE: SUMMARY + FOOTER
+        if (p === 1) {
+
+            html += `<div class="summary-table">
+            <b>Department & Year Summary</b>
+            <table>
+                <tr>
+                    <th>Department</th>
+                    <th>Count</th>
+                </tr>`;
+
+            for (let dept in deptCount) {
+                html += `
+                <tr>
+                    <td>${dept}</td>
+                    <td>${deptCount[dept]}</td>
+                </tr>`;
+            }
+
+            html += `</table></div>`;
+
+            html += `
+            <div class="footer">
+                <div>Controller of Examinations (COE)</div>
+                <div>Principal</div>
+            </div>`;
+        }
+
+        html += "</div>";
+
+        if (p === 0) {
+            html += '<div class="page-break"></div>';
+        }
+    }
+
+    document.getElementById("content").innerHTML = html;
+}
+</script>
+
+</body>
+</html>
